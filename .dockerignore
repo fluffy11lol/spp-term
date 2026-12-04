@@ -1,0 +1,11 @@
+**
+!backend/
+!backend/Dockerfile
+!backend/package.json
+!backend/package-lock.json
+!backend/tsconfig.json
+!backend/src/
+!backend/src/**
+!frontend/
+!frontend/public/
+!frontend/public/**

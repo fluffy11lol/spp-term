@@ -1,0 +1,38 @@
+services:
+  uptimepulse-app:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "127.0.0.1:${UPTIMEPULSE_PORT:-3001}:3001"
+    environment:
+      PORT: "3001"
+      DATABASE_URL: postgresql://uptime_user:uptime_local@postgres:5432/uptimepulse
+      TELEGRAM_BOT_TOKEN: ${UPTIMEPULSE_TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${UPTIMEPULSE_TELEGRAM_CHAT_ID:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: uptime_user
+      POSTGRES_PASSWORD: uptime_local
+      POSTGRES_DB: uptimepulse
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "uptime_user", "-d", "uptimepulse"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - demo-pgdata:/var/lib/postgresql/data
+
+volumes:
+  demo-pgdata:

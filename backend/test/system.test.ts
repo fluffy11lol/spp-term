@@ -125,7 +125,8 @@ async function runComprehensiveTests() {
     // Test 6: Authentication & Password Hashing (PBKDF2 + JWT)
     console.log('\n--- Test Group 4: Authentication & Data Protection ---');
     const { AuthService } = await import('../src/authService');
-    const auth = new AuthService(null);
+    const { DatabaseService } = await import('../src/dbService');
+    const auth = new AuthService(new DatabaseService());
     const regRes = await auth.register('student@bsuir.by', 'bsuirPassword2026', 'BSUIR Student');
     assert(regRes.success === true, 'New user successfully registered');
     assert(Boolean(regRes.token), 'JWT authentication token generated');
@@ -141,7 +142,6 @@ async function runComprehensiveTests() {
 
     // Test 7: Database Service & Supabase Compatibility
     console.log('\n--- Test Group 5: Database Service & Supabase Abstraction ---');
-    const { DatabaseService } = await import('../src/dbService');
     const db = new DatabaseService();
     const status = db.getDbStatus();
     assert(Boolean(status.mode), `Database status retrieved: mode=${status.mode}`);

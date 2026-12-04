@@ -20,6 +20,7 @@ export class DatabaseService {
   private memoryHistory: Map<string, CheckResult[]> = new Map();
   private memoryIncidents: Map<string, Incident> = new Map();
   private memoryHeartbeats: Map<string, HeartbeatJob> = new Map();
+  private memoryUsers: Map<string, UserDbRow> = new Map();
 
   public readonly ready: Promise<void>;
 
@@ -515,13 +516,17 @@ export class DatabaseService {
 
   // --- Users Operations (PostgreSQL / Supabase) ---
   public async findUserByEmail(email: string): Promise<UserDbRow | null> {
+    const clean = email.toLowerCase().trim();
     if (this.pgPool) {
       try {
-        const res = await this.pgPool.query('SELECT * FROM users WHERE email = $1 LIMIT 1', [email.toLowerCase().trim()]);
+        const res = await this.pgPool.query('SELECT * FROM users WHERE email = $1 LIMIT 1', [clean]);
         if (res.rows.length > 0) return res.rows[0];
       } catch (err: any) {
         console.error('[Database] findUserByEmail error:', err.message);
       }
+    }
+    for (const u of this.memoryUsers.values()) {
+      if (u.email === clean) return u;
     }
     return null;
   }
@@ -535,10 +540,14 @@ export class DatabaseService {
         console.error('[Database] findUserById error:', err.message);
       }
     }
-    return null;
+    return this.memoryUsers.get(id) || null;
   }
 
   public async updateUserTelegram(id: string, telegramChatId: string): Promise<boolean> {
+    const memUser = this.memoryUsers.get(id);
+    if (memUser) {
+      memUser.telegram_chat_id = telegramChatId ? telegramChatId.trim() : undefined;
+    }
     if (this.pgPool) {
       try {
         await this.pgPool.query('UPDATE users SET telegram_chat_id = $1 WHERE id = $2', [telegramChatId ? telegramChatId.trim() : null, id]);
@@ -547,10 +556,15 @@ export class DatabaseService {
         console.error('[Database] updateUserTelegram error:', err.message);
       }
     }
-    return false;
+    return Boolean(memUser);
   }
 
   public async updateUserProfile(id: string, name?: string, telegramChatId?: string): Promise<boolean> {
+    const memUser = this.memoryUsers.get(id);
+    if (memUser) {
+      if (name !== undefined) memUser.name = name.trim();
+      if (telegramChatId !== undefined) memUser.telegram_chat_id = telegramChatId.trim();
+    }
     if (this.pgPool) {
       try {
         if (name !== undefined && telegramChatId !== undefined) {
@@ -565,7 +579,7 @@ export class DatabaseService {
         console.error('[Database] updateUserProfile error:', err.message);
       }
     }
-    return false;
+    return Boolean(memUser);
   }
 
   public async getAlertRecipients(): Promise<string[]> {
@@ -585,6 +599,7 @@ export class DatabaseService {
   }
 
   public async createUser(user: UserDbRow): Promise<void> {
+    this.memoryUsers.set(user.id, { ...user });
     if (this.pgPool) {
       try {
         await this.pgPool.query(`
@@ -604,10 +619,10 @@ export class DatabaseService {
         const res = await this.pgPool.query('SELECT COUNT(*)::int as cnt FROM users');
         return res.rows[0]?.cnt || 0;
       } catch (err: any) {
-        return 0;
+        return this.memoryUsers.size;
       }
     }
-    return 0;
+    return this.memoryUsers.size;
   }
 }
 
